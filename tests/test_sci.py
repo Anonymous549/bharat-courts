@@ -106,6 +106,38 @@ async def test_download_pdf_success(sci_home_html):
 
 
 @respx.mock
+async def test_download_pdf_accepts_leading_whitespace(sci_home_html):
+    pdf = b"\n" * 25 + b"%PDF-1.7\n" + b"x" * 1000
+
+    respx.get(SCI_HOME_URL).mock(return_value=httpx.Response(200, text=sci_home_html))
+    respx.get(url__startswith="https://www.sci.gov.in/sci-get-pdf/").mock(
+        return_value=httpx.Response(200, content=pdf)
+    )
+
+    async with SCIClient() as c:
+        items = await c.list_recent_judgments()
+        await c.download_pdf(items[0])
+
+    assert items[0].pdf_bytes == pdf
+
+
+@pytest.mark.parametrize("prefix", [b"<html>", b"\n" * 1024])
+@respx.mock
+async def test_download_pdf_rejects_invalid_header_prefix(sci_home_html, prefix):
+    pdf = prefix + b"%PDF-1.7\n" + b"x" * 1000
+
+    respx.get(SCI_HOME_URL).mock(return_value=httpx.Response(200, text=sci_home_html))
+    respx.get(url__startswith="https://www.sci.gov.in/sci-get-pdf/").mock(
+        return_value=httpx.Response(200, content=pdf)
+    )
+
+    async with SCIClient() as c:
+        items = await c.list_recent_judgments()
+        with pytest.raises(RuntimeError, match="not return a valid PDF"):
+            await c.download_pdf(items[0])
+
+
+@respx.mock
 async def test_download_pdf_rejects_non_pdf(sci_home_html):
     respx.get(SCI_HOME_URL).mock(return_value=httpx.Response(200, text=sci_home_html))
     respx.get(url__startswith="https://www.sci.gov.in/sci-get-pdf/").mock(

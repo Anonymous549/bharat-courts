@@ -50,7 +50,8 @@ async def check_pdf(c: Check) -> None:
     assert items, "no feed item with a PDF URL"
     async with SCIClient() as client:
         j = await client.download_pdf(items[0])
-    assert j.pdf_bytes and j.pdf_bytes[:4] == b"%PDF", "download did not return a PDF"
+    pdf_header = j.pdf_bytes[:1024].lstrip(b"\x00\t\n\f\r ") if j.pdf_bytes else b""
+    assert pdf_header.startswith(b"%PDF"), "download did not return a PDF"
     c.details["size"] = f"{len(j.pdf_bytes):,} bytes"
     c.details["case"] = j.case_number or j.title[:50]
     c.passed = True

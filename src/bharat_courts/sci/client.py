@@ -32,6 +32,8 @@ SCI_HOME_URL = f"{SCI_BASE}/"
 SCI_GET_PDF_URL = f"{SCI_BASE}/sci-get-pdf/"
 
 _PDF_MAGIC = b"%PDF"
+_PDF_HEADER_SEARCH_BYTES = 1024
+_PDF_WHITESPACE = b"\x00\t\n\f\r "
 
 
 class SCIClient:
@@ -99,7 +101,8 @@ class SCIClient:
             judgment.pdf_url,
             headers={"Referer": judgment.source_url or SCI_HOME_URL},
         )
-        if content[:4] != _PDF_MAGIC:
+        header = content[:_PDF_HEADER_SEARCH_BYTES].lstrip(_PDF_WHITESPACE)
+        if not header.startswith(_PDF_MAGIC):
             raise RuntimeError(
                 f"PDF download did not return a valid PDF "
                 f"(got {len(content)} bytes; head={content[:64]!r})"
