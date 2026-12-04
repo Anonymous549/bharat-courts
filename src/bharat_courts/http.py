@@ -39,9 +39,15 @@ class RateLimitedClient:
         self,
         config: BharatCourtsConfig | None = None,
         ssl_context: ssl.SSLContext | None = None,
+        allowed_redirect_hosts: set[str] | None = None,
     ):
         self._config = config or default_config
         self._ssl_context = ssl_context
+        self._allowed_redirect_hosts = (
+            frozenset(host.lower() for host in allowed_redirect_hosts)
+            if allowed_redirect_hosts is not None
+            else None
+        )
         self._client: httpx.AsyncClient | None = None
         self._last_request_at: float = 0.0
 
@@ -59,7 +65,7 @@ class RateLimitedClient:
                     "Accept-Language": "en-US,en;q=0.9",
                     "X-Requested-With": "XMLHttpRequest",
                 },
-                follow_redirects=True,
+                follow_redirects=self._allowed_redirect_hosts is None,
                 verify=verify,
             )
         return self._client
@@ -100,7 +106,10 @@ class RateLimitedClient:
         last_error: Exception | None = None
         for attempt in range(self._config.max_retries):
             try:
-                resp = await client.request(method, url, **kwargs)
+                if self._allowed_redirect_hosts is None:
+                    resp = await client.request(method, url, **kwargs)
+                else:
+                    resp = await self._request_with_redirect_policy(client, method, url, kwargs)
                 resp.raise_for_status()
                 return resp
             except httpx.HTTPStatusError as e:
@@ -154,6 +163,50 @@ class RateLimitedClient:
 
         msg = f"Request failed after {self._config.max_retries} retries"
         raise RuntimeError(msg) from last_error
+
+    async def _request_with_redirect_policy(
+        self,
+        client: httpx.AsyncClient,
+        method: str,
+        url: str,
+        kwargs: dict,
+    ) -> httpx.Response:
+        current_method = method
+        current_url = httpx.URL(url)
+        current_kwargs = dict(kwargs)
+        for redirect_count in range(6):
+            response = await client.request(
+                current_method,
+                current_url,
+                follow_redirects=False,
+                **current_kwargs,
+            )
+            if not response.is_redirect:
+                return response
+            if redirect_count == 5:
+                raise httpx.TooManyRedirects(
+                    "Too many redirects", request=response.request, response=response
+                )
+            target = response.url.join(response.headers["location"])
+            if (
+                target.scheme != "https"
+                or target.host.lower() not in self._allowed_redirect_hosts
+                or target.port not in {None, 443}
+                or target.username
+                or target.password
+            ):
+                raise httpx.UnsupportedProtocol(
+                    "Redirect target is not in the configured HTTPS host allowlist",
+                    request=response.request,
+                )
+            if response.status_code == 303 or (
+                response.status_code in {301, 302} and current_method.upper() not in {"GET", "HEAD"}
+            ):
+                current_method = "GET"
+                for key in ("content", "data", "json"):
+                    current_kwargs.pop(key, None)
+            current_url = target
+        raise RuntimeError("redirect policy exited without a response")
 
     async def get_bytes(self, url: str, **kwargs) -> bytes:
         """GET and return raw bytes (for PDF downloads)."""

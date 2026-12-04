@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package bharat_courts.v1;
+
+option java_package = "com.legalos.court.grpc";
+option java_multiple_files = true;
+
+import "google/protobuf/struct.proto";
+
+message JsonRequest {
+  google.protobuf.Struct parameters = 1;
+}
+
+message JsonResponse {
+  google.protobuf.Value result = 1;
+}
+
+message PdfResponse {
+  bytes content = 1;
+}
+
+message JudgmentPdfResult {
+  google.protobuf.Value judgment = 1;
+  bytes content = 2;
+  bool downloaded = 3;
+}
+
+service BharatCourts {
+  rpc HcCaseStatus(JsonRequest) returns (JsonResponse);
+  rpc HcCaseStatusByParty(JsonRequest) returns (JsonResponse);
+  rpc HcCaseStatusByAdvocate(JsonRequest) returns (JsonResponse);
+  rpc HcAdvocateSearch(JsonRequest) returns (JsonResponse);
+  rpc HcAdvocateCauseList(JsonRequest) returns (JsonResponse);
+  rpc HcCaseStatusByCnr(JsonRequest) returns (JsonResponse);
+  rpc HcCourtOrders(JsonRequest) returns (JsonResponse);
+  rpc HcCauseList(JsonRequest) returns (JsonResponse);
+  rpc HcListBenches(JsonRequest) returns (JsonResponse);
+  rpc HcListCaseTypes(JsonRequest) returns (JsonResponse);
+  rpc HcDownloadOrderPdf(JsonRequest) returns (PdfResponse);
+
+  rpc DistrictListStates(JsonRequest) returns (JsonResponse);
+  rpc DistrictListDistricts(JsonRequest) returns (JsonResponse);
+  rpc DistrictListComplexes(JsonRequest) returns (JsonResponse);
+  rpc DistrictListEstablishments(JsonRequest) returns (JsonResponse);
+  rpc DistrictListCauseListCourts(JsonRequest) returns (JsonResponse);
+  rpc DistrictListCaseTypes(JsonRequest) returns (JsonResponse);
+  rpc DistrictCaseStatusByCnr(JsonRequest) returns (JsonResponse);
+  rpc DistrictCaseStatus(JsonRequest) returns (JsonResponse);
+  rpc DistrictCaseStatusByParty(JsonRequest) returns (JsonResponse);
+  rpc DistrictCourtOrders(JsonRequest) returns (JsonResponse);
+  rpc DistrictCauseList(JsonRequest) returns (JsonResponse);
+
+  rpc CalcuttaSearchOrders(JsonRequest) returns (JsonResponse);
+  rpc CalcuttaDownloadOrderPdf(JsonRequest) returns (PdfResponse);
+
+  rpc JudgmentSearch(JsonRequest) returns (JsonResponse);
+  rpc JudgmentSearchAll(JsonRequest) returns (stream JsonResponse);
+  rpc JudgmentDownloadPdf(JsonRequest) returns (PdfResponse);
+  rpc JudgmentDownloadPdfs(JsonRequest) returns (stream JudgmentPdfResult);
+
+  rpc SciListRecentJudgments(JsonRequest) returns (JsonResponse);
+  rpc SciDownloadPdf(JsonRequest) returns (PdfResponse);
+
+  rpc ArchiveSearch(JsonRequest) returns (JsonResponse);
+  rpc ArchiveIterJudgments(JsonRequest) returns (stream JsonResponse);
+  rpc ArchiveFetchPdf(JsonRequest) returns (PdfResponse);
+  rpc ArchivePrefetchSciYear(JsonRequest) returns (JsonResponse);
+  rpc ArchiveCount(JsonRequest) returns (JsonResponse);
+
+  rpc FederatedFind(JsonRequest) returns (JsonResponse);
+  rpc FederatedFetchPdf(JsonRequest) returns (PdfResponse);
+}

@@ -8,16 +8,20 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 
 import pytest
+from click.core import Group
 from click.testing import CliRunner
 
 from bharat_courts import cli as cli_module
 from bharat_courts._version import __version__
 from bharat_courts.cli import main
+from bharat_courts.courts import get_court
 from bharat_courts.models import (
     CaseInfo,
     CaseOrder,
+    Judgment,
     JudgmentResult,
     SearchResult,
 )
@@ -142,11 +146,382 @@ def _patch_async_method(monkeypatch, client_path: str, method: str, fake):
     mod_name, _, cls_name = client_path.rpartition(".")
     mod = __import__(mod_name, fromlist=[cls_name])
     cls = getattr(mod, cls_name)
+    calls = []
 
     async def _impl(self, *args, **kwargs):
+        calls.append((args, kwargs))
         return fake
 
     monkeypatch.setattr(cls, method, _impl, raising=True)
+    return calls
+
+
+_CLI_API_CASES = [
+    (
+        "find",
+        ["find", "--cnr", "DLHC010230802020"],
+        "bharat_courts.facade.Judgments",
+        "find",
+        [],
+    ),
+    (
+        "hcservices benches",
+        ["hcservices", "benches", "delhi"],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "list_benches",
+        {},
+    ),
+    (
+        "hcservices case-types",
+        ["hcservices", "case-types", "delhi"],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "list_case_types",
+        {},
+    ),
+    (
+        "hcservices search",
+        [
+            "hcservices",
+            "search",
+            "delhi",
+            "--case-type",
+            "134",
+            "--case-number",
+            "3",
+            "--year",
+            "2024",
+        ],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "case_status",
+        [],
+    ),
+    (
+        "hcservices search-by-party",
+        ["hcservices", "search-by-party", "delhi", "--party", "Synthetic Party", "--year", "2024"],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "case_status_by_party",
+        [],
+    ),
+    (
+        "hcservices orders",
+        [
+            "hcservices",
+            "orders",
+            "delhi",
+            "--case-type",
+            "134",
+            "--case-number",
+            "3",
+            "--year",
+            "2024",
+        ],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "court_orders",
+        [],
+    ),
+    (
+        "hcservices cause-list",
+        ["hcservices", "cause-list", "delhi"],
+        "bharat_courts.hcservices.client.HCServicesClient",
+        "cause_list",
+        [],
+    ),
+    (
+        "districtcourts states",
+        ["districtcourts", "states"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_states",
+        {},
+    ),
+    (
+        "districtcourts districts",
+        ["districtcourts", "districts", "--state", "8"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_districts",
+        {},
+    ),
+    (
+        "districtcourts complexes",
+        ["districtcourts", "complexes", "--state", "8", "--dist", "1"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_complexes",
+        {},
+    ),
+    (
+        "districtcourts establishments",
+        ["districtcourts", "establishments", "--state", "8", "--dist", "1", "--complex", "1080010"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_establishments",
+        {},
+    ),
+    (
+        "districtcourts case-types",
+        ["districtcourts", "case-types", "--state", "8", "--dist", "1", "--complex", "1080010"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_case_types",
+        {},
+    ),
+    (
+        "districtcourts courts",
+        ["districtcourts", "courts", "--state", "8", "--dist", "1", "--complex", "1080010"],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "list_cause_list_courts",
+        {},
+    ),
+    (
+        "districtcourts search",
+        [
+            "districtcourts",
+            "search",
+            "--state",
+            "8",
+            "--dist",
+            "1",
+            "--complex",
+            "1080010",
+            "--case-type",
+            "89^2",
+            "--case-number",
+            "100",
+            "--year",
+            "2024",
+        ],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "case_status",
+        [],
+    ),
+    (
+        "districtcourts search-by-party",
+        [
+            "districtcourts",
+            "search-by-party",
+            "--state",
+            "8",
+            "--dist",
+            "1",
+            "--complex",
+            "1080010",
+            "--party",
+            "Synthetic Party",
+            "--year",
+            "2024",
+        ],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "case_status_by_party",
+        [],
+    ),
+    (
+        "districtcourts orders",
+        [
+            "districtcourts",
+            "orders",
+            "--state",
+            "8",
+            "--dist",
+            "1",
+            "--complex",
+            "1080010",
+            "--case-type",
+            "89^2",
+            "--case-number",
+            "100",
+            "--year",
+            "2024",
+        ],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "court_orders",
+        [],
+    ),
+    (
+        "districtcourts cause-list",
+        [
+            "districtcourts",
+            "cause-list",
+            "--state",
+            "8",
+            "--dist",
+            "1",
+            "--complex",
+            "1080010",
+            "--court-no",
+            "1@2",
+        ],
+        "bharat_courts.districtcourts.client.DistrictCourtClient",
+        "cause_list",
+        [],
+    ),
+    (
+        "calcuttahc search",
+        ["calcuttahc", "search", "--case-type", "12", "--case-number", "12886", "--year", "2024"],
+        "bharat_courts.calcuttahc.client.CalcuttaHCClient",
+        "search_orders",
+        (None, []),
+    ),
+    (
+        "judgments search",
+        ["judgments", "search", "--text", "synthetic query"],
+        "bharat_courts.judgments.client.JudgmentSearchClient",
+        "search",
+        SearchResult(items=[], total_count=0, page=1, page_size=10, has_next=False),
+    ),
+    (
+        "judgments search-all",
+        ["judgments", "search-all", "--text", "synthetic query"],
+        "bharat_courts.judgments.client.JudgmentSearchClient",
+        "search_all",
+        "async-generator",
+    ),
+    (
+        "sci recent",
+        ["sci", "recent"],
+        "bharat_courts.sci.client.SCIClient",
+        "list_recent_judgments",
+        [],
+    ),
+    (
+        "archive query",
+        ["archive", "query", "--court", "sci", "--year", "2020"],
+        "bharat_courts.archive.client.ArchiveClient",
+        "search",
+        [],
+    ),
+    (
+        "archive get",
+        ["archive", "get", "--cnr", "DLHC010230802020"],
+        "bharat_courts.archive.client.ArchiveClient",
+        "search",
+        [
+            Judgment(
+                cnr="DLHC010230802020",
+                title="Synthetic Matter",
+                court=get_court("delhi"),
+            )
+        ],
+    ),
+    (
+        "archive download",
+        ["archive", "download", "--court", "sci", "--year", "2020"],
+        "bharat_courts.archive.client.ArchiveClient",
+        "prefetch_sci_year",
+        "/tmp/synthetic-sci-2020.tar",
+    ),
+    (
+        "archive cache",
+        ["archive", "cache"],
+        "bharat_courts.archive.client.ArchiveClient",
+        "cache_info",
+        None,
+    ),
+    (
+        "archive count",
+        ["archive", "count", "--court", "sci", "--year", "2020"],
+        "bharat_courts.archive.client.ArchiveClient",
+        "count",
+        {"sci": 0},
+    ),
+]
+
+
+def _leaf_command_paths(group: Group, prefix: str = "") -> set[str]:
+    paths = set()
+    for name, command in group.commands.items():
+        path = f"{prefix} {name}".strip()
+        if isinstance(command, Group):
+            paths.update(_leaf_command_paths(command, path))
+        else:
+            paths.add(path)
+    return paths
+
+
+def test_every_cli_command_has_offline_coverage_case():
+    local_commands = {"version", "courts", "install-skills", "grpc serve"}
+    api_commands = {case[0] for case in _CLI_API_CASES}
+    assert _leaf_command_paths(main) == local_commands | api_commands
+
+
+def test_grpc_serve_cli_forwards_mtls_files(monkeypatch, tmp_path):
+    from bharat_courts.grpc_api import server as grpc_server
+
+    calls = []
+
+    async def fake_serve(host, port, certificate_chain, private_key, client_ca):
+        calls.append((host, port, certificate_chain, private_key, client_ca))
+
+    monkeypatch.setattr(grpc_server, "serve", fake_serve)
+    paths = [tmp_path / name for name in ("server.pem", "server.key", "client-ca.pem")]
+    for path in paths:
+        path.write_text("test-only")
+
+    result = CliRunner().invoke(
+        main,
+        [
+            "grpc",
+            "serve",
+            "--server-cert",
+            str(paths[0]),
+            "--server-key",
+            str(paths[1]),
+            "--client-ca",
+            str(paths[2]),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert calls == [("127.0.0.1", 50051, *paths)]
+
+
+@pytest.mark.parametrize(
+    ("command_name", "args", "client_path", "method", "fake"),
+    _CLI_API_CASES,
+    ids=[case[0] for case in _CLI_API_CASES],
+)
+def test_cli_api_commands_call_sdk_and_emit_json(
+    monkeypatch, command_name, args, client_path, method, fake
+):
+    if command_name == "archive cache":
+        from bharat_courts.archive.client import ArchiveClient
+
+        calls = []
+
+        def _cache_info(self):
+            calls.append(((), {}))
+            return {
+                "cache_dir": "/tmp/synthetic-cache",
+                "files": 0,
+                "bytes": 0,
+                "max_bytes": 1024,
+            }
+
+        monkeypatch.setattr(ArchiveClient, "cache_info", _cache_info, raising=True)
+    elif fake == "async-generator":
+        mod_name, _, cls_name = client_path.rpartition(".")
+        mod = __import__(mod_name, fromlist=[cls_name])
+        cls = getattr(mod, cls_name)
+        calls = []
+
+        async def _empty_search_all(self, *call_args, **kwargs):
+            calls.append((call_args, kwargs))
+            if False:
+                yield None
+
+        monkeypatch.setattr(cls, method, _empty_search_all, raising=True)
+    else:
+        calls = _patch_async_method(monkeypatch, client_path, method, fake)
+
+    result = CliRunner().invoke(main, ["--json", *args])
+
+    assert result.exit_code == 0, f"{command_name}: {result.output}"
+    json.loads(result.output)
+    assert len(calls) == 1, f"{command_name} did not call {method}"
+
+
+def test_install_skills_writes_into_current_directory(tmp_path, monkeypatch):
+    runner = CliRunner()
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(main, ["install-skills"])
+    assert result.exit_code == 0, result.output
+    assert "Skills installed" in result.output
+    assert Path(".claude/skills/bharat-courts/SKILL.md").is_file()
 
 
 def test_hcservices_benches_human_output(monkeypatch):

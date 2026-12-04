@@ -1769,5 +1769,58 @@ def archive_count(ctx: click.Context, court_code: str | None, year: int | None):
         click.echo(f"  {source}: {n:,}")
 
 
+# ---------------------------------------------------------------------------
+# gRPC service
+# ---------------------------------------------------------------------------
+
+
+@main.group("grpc")
+def grpc_group():
+    """Mutually authenticated gRPC service for other applications."""
+
+
+@grpc_group.command("serve")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", default=50051, type=click.IntRange(0, 65535), show_default=True)
+@click.option(
+    "--server-cert",
+    "certificate_chain",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+)
+@click.option(
+    "--server-key",
+    "private_key",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+)
+@click.option(
+    "--client-ca",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+)
+def grpc_serve(
+    host: str,
+    port: int,
+    certificate_chain: Path,
+    private_key: Path,
+    client_ca: Path,
+):
+    """Start the gRPC API; client certificates signed by CLIENT_CA are required."""
+    try:
+        from bharat_courts.grpc_api.server import serve
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"grpc", "google.protobuf"}:
+            raise
+        raise click.ClickException(
+            "gRPC support requires the optional extra: pip install 'bharat-courts[grpc]'"
+        ) from exc
+
+    try:
+        asyncio.run(serve(host, port, certificate_chain, private_key, client_ca))
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 if __name__ == "__main__":
     main()

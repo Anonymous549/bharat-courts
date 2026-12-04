@@ -158,6 +158,40 @@ async def test_no_retry_on_422(fast_config):
 
 
 @pytest.mark.asyncio
+async def test_allowlisted_https_redirect_is_followed(fast_config):
+    with respx.mock:
+        start = respx.get("https://example.com/start").mock(
+            return_value=Response(302, headers={"Location": "/final"})
+        )
+        final = respx.get("https://example.com/final").mock(return_value=Response(200, text="ok"))
+
+        async with RateLimitedClient(fast_config, allowed_redirect_hosts={"example.com"}) as client:
+            response = await client.get("https://example.com/start")
+
+    assert response.text == "ok"
+    assert start.call_count == 1
+    assert final.call_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "location",
+    ["https://outside.example/final", "http://example.com/final", "https://example.com:8443/final"],
+)
+async def test_redirect_policy_rejects_external_insecure_or_nonstandard_port(fast_config, location):
+    import httpx
+
+    with respx.mock:
+        start = respx.get("https://example.com/start").mock(
+            return_value=Response(302, headers={"Location": location})
+        )
+        async with RateLimitedClient(fast_config, allowed_redirect_hosts={"example.com"}) as client:
+            with pytest.raises(httpx.UnsupportedProtocol):
+                await client.get("https://example.com/start")
+    assert start.call_count == 1
+
+
+@pytest.mark.asyncio
 async def test_retry_still_works_on_5xx(fast_config):
     """5xx responses are still retried (transient)."""
     with respx.mock:

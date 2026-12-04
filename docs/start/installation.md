@@ -31,7 +31,7 @@ This gives you the SDK and every client class — `Judgments`, `HCServicesClient
 `pydantic-settings`, `beautifulsoup4`, and `lxml`.
 
 What the base install does **not** include: the optional automated CAPTCHA solvers, the historical
-archive (DuckDB), and the command-line tool. Each is an extra, described below.
+archive (DuckDB), the command-line tool, or the mTLS gRPC API. Each is an extra, described below.
 
 ## Optional extras
 
@@ -41,10 +41,11 @@ e.g. `pip install "bharat-courts[archive,cli]"`.
 | Extra | Command | What it enables |
 |---|---|---|
 | `archive` | `pip install "bharat-courts[archive]"` | The historical archive (`ArchiveClient`) — DuckDB queries against the public AWS Open Data buckets. No CAPTCHA. |
+| `grpc` | `pip install "bharat-courts[grpc]"` | The mTLS-protected gRPC server and client transport (`grpcio` + `protobuf`). |
 | `ocr` | `pip install "bharat-courts[ocr]"` | **Optional add-on:** automated CAPTCHA solving via `ddddocr` (+ `Pillow`). Used only once you opt in (see below). |
 | `onnx` | `pip install "bharat-courts[onnx]"` | **Optional add-on:** an alternative ONNX-based automated CAPTCHA solver (`onnxruntime` + `numpy` + `Pillow`). Needs `HF_TOKEN` — see the note below. |
 | `cli` | `pip install "bharat-courts[cli]"` | The `bharat-courts` command-line tool (`click` + `rich`). |
-| `all` | `pip install "bharat-courts[all]"` | `cli` + `archive` + the dev/test tooling (`pytest`, `respx`, `ruff`). Deliberately **excludes** the CAPTCHA solvers `ocr` / `onnx`. |
+| `all` | `pip install "bharat-courts[all]"` | `cli` + `archive` + `grpc` + the dev/test tooling (`pytest`, `respx`, `ruff`). Deliberately **excludes** the CAPTCHA solvers `ocr` / `onnx`. |
 
 !!! info "Automated CAPTCHA solving is opt-in"
     The official eCourts portals gate searches behind image CAPTCHAs. By default the live
@@ -114,6 +115,11 @@ bharat-courts --help
 ```
 
 See the [CLI guide](../guides/cli.md) for the available commands.
+
+For service-to-service access, the optional `grpc` extra adds
+`bharat-courts grpc serve`. The server requires client certificates and defaults
+to a loopback listener. See the [gRPC API guide](../guides/grpc-api.md) for
+certificate requirements and the complete RPC inventory.
 
 ## Installing the AI-agent skill
 

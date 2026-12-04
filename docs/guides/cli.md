@@ -18,6 +18,7 @@ bharat-courts calcuttahc ...         # calcuttahighcourt.gov.in
 bharat-courts judgments ...          # judgments.ecourts.gov.in
 bharat-courts sci ...                # www.sci.gov.in
 bharat-courts archive ...            # AWS Open Data archive
+bharat-courts grpc serve ...         # mTLS-protected service-to-service API
 ```
 
 !!! info "Install the CLI extra"
@@ -28,6 +29,7 @@ bharat-courts archive ...            # AWS Open Data archive
     ```bash
     pip install 'bharat-courts[cli]'
     pip install 'bharat-courts[cli,archive]'       # plus the CAPTCHA-free archive
+    pip install 'bharat-courts[cli,grpc]'          # plus the mTLS gRPC server
     pip install 'bharat-courts[ocr]'               # optional add-on: automated CAPTCHA solving (opt-in)
     ```
 
@@ -350,6 +352,7 @@ by `get`, so `download --court delhi` will refuse with a clear message.
 
 ## Where next
 
+- [gRPC API](grpc-api.md) — serve the SDK operations to other services over mTLS.
 - [Quickstart](../start/quickstart.md) — the five-minute tour of the SDK and CLI.
 - [The `Judgments` facade](facade.md) — the Python equivalent of `find`, with
   the full routing matrix.
