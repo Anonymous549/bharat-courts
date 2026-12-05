@@ -104,6 +104,12 @@ monitored live.
 | `OCRCaptchaSolver` | hcservices · OCR CAPTCHA solver (plus every CAPTCHA-gated check) |
 | CLI: `version`, `courts`, `hcservices benches/case-types`, `districtcourts states/districts`, `archive count/query/get/cache`, `find --cnr` / `--text`, `sci recent` | cli |
 
+The offline `tests/test_cli.py` suite separately invokes every registered CLI
+leaf command against mocked SDK methods and validates its JSON output. Its
+command-tree inventory test fails when a new CLI command is added without an
+offline coverage case. These tests verify CLI routing and serialization, not
+the availability or live behavior of external court portals.
+
 Not covered live (yet): `HCServicesClient.advocate_cause_list` (needs a bar
 code), `DistrictCourtClient.case_status` by number (the CNR path covers the
 same page), `ONNXCaptchaSolver` (downloads a model from Hugging Face),

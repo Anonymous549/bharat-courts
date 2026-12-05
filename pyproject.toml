@@ -27,15 +27,18 @@ ocr = ["Pillow>=11.0", "ddddocr>=1.5.5,<1.6"]
 onnx = ["onnxruntime>=1.17", "Pillow>=11.0", "numpy>=1.24"]
 cli = ["click>=8.1", "rich>=13.0"]
 archive = ["duckdb>=1.1"]
+grpc = ["grpcio>=1.86", "protobuf>=7.35.1"]
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "respx>=0.22",
     "ruff>=0.16",
+    "cryptography>=44",
+    "grpcio-tools>=1.86",
 ]
 # `all` deliberately leaves out the automated CAPTCHA solvers (ocr, onnx): they are
 # opt-in add-ons, installed only when asked for by name.
-all = ["bharat-courts[cli,archive,dev]"]
+all = ["bharat-courts[cli,archive,dev,grpc]"]
 
 [project.scripts]
 bharat-courts = "bharat_courts.cli:main"
@@ -51,6 +54,7 @@ build-backend = "hatchling.build"
 target-version = "py311"
 line-length = 100
 src = ["src"]
+extend-exclude = ["**/*_pb2.py", "**/*_pb2_grpc.py", "**/*_pb2.pyi"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W"]

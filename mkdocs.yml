@@ -152,6 +152,7 @@ nav:
       - Historical archive: guides/archive.md
       - CAPTCHA solving: guides/captcha.md
       - Command-line interface: guides/cli.md
+      - gRPC API: guides/grpc-api.md
   - API Reference:
       - reference/index.md
       - Judgments facade: reference/facade.md

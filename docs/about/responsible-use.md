@@ -81,6 +81,14 @@ records that courts have masked, can still carry legal and ethical risk. Handle 
 with care, honour any anonymisation in the source, and attribute data as described
 in [Data & licensing](data-sources.md).
 
+## Service-to-service access
+
+The optional [gRPC API](../guides/grpc-api.md) requires mTLS and exposes the
+implemented read-only court-data operations to every client trusted by its
+configured certificate authority. Protect the CA and client keys, restrict the
+listener to intended callers, and apply appropriate controls in the consuming
+service. The gRPC API currently has no per-client or per-RPC authorization.
+
 ## Questions
 
 Open an issue on GitHub. The maintainers can explain how the SDK works, but they
